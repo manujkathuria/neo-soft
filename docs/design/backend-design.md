@@ -84,7 +84,7 @@ For database changes, the audit record commits in the same transaction as the ch
 
 ## Remaining design work
 
-- Define exact schema columns, indexes, and administrator-role protection.
+- Schema columns, indexes, administrator protection, and concurrency rules are defined in the [PostgreSQL schema design](database-schema.md); migrations and database verification follow separately.
 - Finalize authentication endpoint paths, request/response schemas, and permission mappings in OpenAPI.
 - Agree on libraries, tooling, test strategy, and implementation milestones.
 
