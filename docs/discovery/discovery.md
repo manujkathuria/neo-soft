@@ -1,65 +1,82 @@
 # Multi-tenant user management — discovery
 
-Status: Draft for discussion. Requirements below come from the assessment; proposals and open decisions are not yet agreed.
+Status: Agreed discovery baseline. Technical design follows separately.
 
-## Context and North Star
+## Purpose
 
-Build a Go and PostgreSQL backend for NeoSOFT's technical assessment.
+Build a secure, maintainable Go and PostgreSQL backend for NeoSOFT's technical assessment, with behavior and engineering decisions reviewers can easily verify.
 
-Proposed North Star: Deliver a secure, maintainable multi-tenant backend that meets the assessment requirements and makes our engineering decisions easy for reviewers to understand and verify.
+The system serves platform administrators managing organizations, tenant administrators managing members and access, and users belonging to multiple organizations.
 
-The system serves organization administrators managing members and access, and people who belong to multiple organizations.
+## Organizations and initial setup
 
-## Required capabilities
+- Tenants have a name, unique code, and active/suspended status.
+- Seed data provides a platform admin, sample organizations, their first tenant administrators, and a fixed permission catalog.
+- Platform admins create and manage tenants and provision their first administrator. Platform admin status does not automatically grant access to tenant data or tenant audit logs.
 
-- Manage organizations with a name, unique code, and active/suspended status.
-- Create, update, soft-delete, list, and filter users. A user can belong to multiple tenants.
-- Define tenant-specific roles and assign multiple roles to a member.
-- Map resource:action permissions, such as user:create, to roles.
-- Authenticate with email/password and issue access and refresh tokens scoped to one tenant.
-- Derive tenant context from the validated token. Return 401 for missing/invalid authentication, 403 for insufficient permission, and 404 for cross-tenant resource access.
-- Audit login, user, role, assignment, and permission changes with actor, action, target, and timestamp.
+## Users and memberships
 
-## Sample scenario to refine
+- A user has one global identity and separate tenant memberships. One user can belong to multiple tenants.
+- Email is the immutable login identifier; there is no separate username. Users can update their own name and password.
+- Tenant admins manage memberships, roles, and access within their tenant; they cannot edit global user identities.
+- Creating a new user also creates their tenant membership. The admin supplies the initial password, which the user can later change.
+- Creating a user with an existing email returns 409 Conflict and directs the admin to the separate add-member API, without changing data.
+- Adding an existing user creates only the current tenant membership and preserves their password. An existing membership returns 409 Conflict.
+- Role assignment is a separate operation; adding a member never changes existing permissions.
+- Deleting a user within a tenant soft-deletes only that membership. Their global identity and other memberships remain unaffected.
+- Reject deletion or role changes that would leave an active tenant without an administrator, including removal of the last administrator's necessary permissions.
 
-Priya belongs to Sahyadri Technologies and Narmada Services. She is an administrator in Sahyadri Technologies and a viewer in Narmada Services.
+## Authentication and access
 
-1. Priya signs in for Sahyadri Technologies and receives tokens scoped to Sahyadri Technologies.
-2. She creates a member and assigns roles within Sahyadri Technologies.
-3. Requests for Narmada Services resources using her Sahyadri Technologies token return 404.
-4. With a Narmada Services token, she can view permitted resources; attempts to manage members return 403.
-5. Relevant operations produce audit records identifying the actor and tenant.
+- Tenant login takes email, password, and tenant code. Valid credentials, an active tenant, and active membership are required for tenant-scoped JWT access and refresh tokens.
+- Accessing another tenant requires login with that tenant's code.
+- Platform admins use a separate email/password login and platform-scoped tokens. Platform and tenant APIs accept only their corresponding token scope.
+- Protected tenant APIs derive tenant context only from the validated token.
+- Tenant admins create tenant-specific roles, map seeded resource:action permissions to roles, and assign multiple roles to members.
+- Effective access combines permissions from assigned roles within the token's tenant.
+- Access changes apply on the next request, including requests using existing tokens. Suspension or membership deletion blocks access; role and permission changes immediately affect authorization. Cached permissions must not retain revoked access until expiry.
+- Return 401 for missing/invalid authentication, 403 for insufficient permission, and 404 for cross-tenant resource access.
 
-How Priya initially joins either organization and obtains a token for another tenant remains open.
+## Audit
 
-## Engineering constraints and deliverables
+Track login, user, role, assignment, and permission changes with actor, action, target, and timestamp.
 
-- One Go module initially, with command wiring under cmd/<service> and application packages under internal/.
-- Handler → service → repository boundaries, organized by domain where useful.
-- Shared PostgreSQL database and schema; tenant-owned records use tenant_id.
-- Normalized schema, migrations, seed data, constraints, and indexes.
-- Validated REST APIs, consistent errors, pagination, and filtering.
-- Connection pooling, indexed tenant-scoped queries, and cached permission checks.
+Tenant admins can view their own tenant's logs. Platform admins can view platform operation logs, including tenant creation and suspension.
+
+## Example workflow
+
+Priya is an administrator at Sahyadri Technologies and a viewer at Narmada Services.
+
+1. Priya signs in with Sahyadri's tenant code and receives Sahyadri-scoped tokens.
+2. She creates a user with an initial password, then assigns roles through a separate operation.
+3. Requests for Narmada resources using her Sahyadri token return 404.
+4. She signs in with Narmada's code. She can view permitted resources; managing members returns 403.
+5. Changes generate audit records. If her membership is deleted, her next request loses access to that tenant; her other membership remains unaffected.
+
+## Delivery requirements
+
+- One Go module initially; command wiring under cmd/<service>, application packages under internal/.
+- Domain-oriented handler → service → repository boundaries.
+- Shared PostgreSQL database and schema with tenant_id on tenant-owned records; normalized tables, constraints, indexes, migrations, and seed data.
+- Validated REST APIs with consistent errors, pagination, and filtering.
+- Database connection pooling, indexed tenant-scoped queries, and cached permission checks.
 - Unit and integration tests, including cross-tenant access tests.
-- OpenAPI documentation, database ER diagram, README, and Docker Compose setup.
+- OpenAPI documentation, database ER diagram, README setup guide, and Docker Compose.
 - A 1–2 page design document covering architecture, isolation, RBAC, tokens, scaling, trade-offs, and next steps.
-- Source repository: https://github.com/manujkathuria/neo-soft
-- Development board: https://github.com/users/manujkathuria/projects/8
+- Backend first; a small React login app is also in scope, with UI details deferred.
 
-## Open decisions
+## Outside the initial scope
 
-Discuss one at a time and record the outcome here.
+- Public signup, email invitations, and email verification.
+- Forgot-password flows, MFA, and social login.
+- Restoring soft-deleted memberships.
+- Creating new permission types through APIs.
+- Production deployment and infrastructure.
 
-1. Confirm the North Star and intended users.
-2. Organization onboarding: who creates tenants and their first administrator?
-3. Identity and membership: which user fields are global, and does deletion remove a membership or the identity?
-4. Login and tenant selection: how does a member obtain a token for a particular tenant?
-5. RBAC ownership: who defines permissions, manages roles, and grants access?
-6. Lifecycle rules: what happens to access when a tenant is suspended, membership is removed, or permissions change?
-7. Audit visibility, delivery priorities, and assessment deadline.
+## Next discussions
 
-## Agreed decisions
+Agree on backend design and implementation milestones one decision at a time. Confirm the assessment deadline; discuss React UI details after backend work.
 
-- Use Go and PostgreSQL.
-- Work as pair programmers, discussing one decision at a time.
-- Complete and discuss discovery before committing it.
+Repository: https://github.com/manujkathuria/neo-soft
+
+Development board: https://github.com/users/manujkathuria/projects/8
