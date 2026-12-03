@@ -1,0 +1,5 @@
+# Place before broader trust rules: PostgreSQL uses the first matching rule.
+# Applies only to this database and these two service accounts on local connections.
+local neo_soft neo_soft_migrator,neo_soft_app scram-sha-256
+host  neo_soft neo_soft_migrator,neo_soft_app 127.0.0.1/32 scram-sha-256
+host  neo_soft neo_soft_migrator,neo_soft_app ::1/128 scram-sha-256
