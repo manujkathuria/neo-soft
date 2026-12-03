@@ -1,6 +1,6 @@
 # NeoSOFT user management
 
-Multi-tenant user management backend in Go and PostgreSQL. Implementation is in progress; the current code provides schema migrations and database constraint tests. Seed data, REST endpoints, and Docker Compose follow separately.
+Multi-tenant user management backend in Go and PostgreSQL. Implementation is in progress; the current code provides schema migrations, repeatable showcase seed data, and PostgreSQL integration tests. REST endpoints and Docker Compose follow separately.
 
 ## Local database setup
 
@@ -51,15 +51,38 @@ Rollback removes the latest migration's tables and their data. Use only with a d
 DATABASE_URL='postgres:///your_disposable_database?host=/tmp' GOWORK=off go run ./cmd/migrate down
 ```
 
+## Showcase seed data
+
+After migrations and role setup, supply SEED_PLATFORM_ADMIN_PASSWORD, SEED_PRIYA_PASSWORD, and SEED_ROHAN_PASSWORD through your ignored .env.local (12–72 bytes each). Then run with the migrator connection:
+
+```sh
+set -a
+. ./.env.local
+set +a
+DATABASE_URL="$MIGRATOR_DATABASE_URL" GOWORK=off go run ./cmd/seed
+```
+
+| Person | Email | Access |
+|---|---|---|
+| Arun Deshmukh | platform.admin@example.com | Platform administrator; no tenant membership |
+| Priya Sharma | priya@example.com | Admin in sahyadri-tech; Viewer in narmada-services |
+| Rohan Patil | rohan@example.com | Admin in narmada-services |
+
+The active organizations are Sahyadri Technologies (sahyadri-tech) and Narmada Services (narmada-services). Each has Admin and Viewer roles. Admin receives all 11 tenant permissions; Viewer receives user:read and role:read. Permissions follow the schema design catalog. Passwords use bcrypt at its default cost and are never printed. These are showcase email addresses, not real accounts.
+
+Seed v1 runs in one transaction, serialized by a database advisory lock. It writes a seed:completed platform audit event as its version marker. Subsequent runs return without writing—even after users change their profiles/passwords, role mappings, assignments, or membership state. It is bootstrap data, not a reconciliation tool. Changing seed password environment values does not reset existing accounts. Do not remove the completion event to force a rerun.
+
+Before first completion, any conflicting identity, tenant code, permission, or fixture ID aborts and rolls back the entire seed. It never adopts or overwrites pre-existing records. Resolve conflicts explicitly rather than deleting application data. Future seed versions require a separate version and marker. No sessions are created by seeding; login endpoints follow separately.
+
 ## Checks
 
 ```sh
 GOWORK=off go vet ./...
 GOWORK=off go test ./...
-TEST_DATABASE_URL='postgres:///postgres?host=/tmp' GOWORK=off go test -v ./migrations
+TEST_DATABASE_URL='postgres:///postgres?host=/tmp' GOWORK=off go test -v ./...
 ```
 
-Integration tests require a PostgreSQL role with CREATEDB. They create a uniquely named disposable database, test constraints and migration rollback/reapplication, then drop that database. They do not migrate or erase the database in TEST_DATABASE_URL. Without that variable, integration tests explicitly skip. Privilege checks also require the two service roles to have been bootstrapped; they use SET ROLE only inside the disposable test database and otherwise explicitly skip.
+Integration tests require a PostgreSQL role with CREATEDB. They create a uniquely named disposable database, test constraints, seed behavior, and migration rollback/reapplication, then drop that database. They do not migrate or erase the database in TEST_DATABASE_URL. Without that variable, integration tests explicitly skip. Privilege checks also require the two service roles to have been bootstrapped; they use SET ROLE only inside the disposable test database and otherwise explicitly skip.
 
 Last-administrator protection, permission-version updates, soft-deletion cleanup, and credential/session concurrency are service transaction rules described in the design. Foreign keys alone do not implement those behaviors; their application tests follow with those services.
 
@@ -67,5 +90,6 @@ Last-administrator protection, permission-version updates, soft-deletion cleanup
 
 - cmd/migrate/: migration command and connection lifecycle.
 - migrations/: versioned SQL and PostgreSQL integration tests.
+- cmd/seed/ and internal/seed/: seed command, dataset transaction, and integration tests.
 - [Discovery](docs/discovery/discovery.md): agreed behavior and scope.
 - [Architecture](docs/design/backend-design.md), [API design](docs/design/api-design.md), and [schema / ER diagram](docs/design/database-schema.md).
