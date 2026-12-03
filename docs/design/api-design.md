@@ -92,3 +92,9 @@ Validation errors may include field details under error.details. Use 400 for inv
 List endpoints use limit and offset, with a default limit of 20 and maximum of 100. Responses include items, limit, offset, and total. Queries use stable ordering with ID as a tie-breaker.
 
 Trade-off: offset pagination is straightforward for the showcase, but deep offsets and total counts become expensive at high volume. Cursor pagination is a future improvement.
+
+## List filters and permission mapping
+
+Lists use created_at DESC, id DESC. Members support exact email and role_id filters; tenants support exact code and status; roles support exact case-insensitive name. Member lists exclude soft-deleted memberships. The permission catalog has no filters.
+
+Audit filters are actor_user_id, action, target_type, target_id, from (inclusive), and to (exclusive). Optional filters combine with AND. See the [schema query/index plan and permission baseline](database-schema.md) for corresponding indexes and the endpoint permission mapping. Authentication failures use generic client-facing messages; failed-login audit routing is defined there as well.
