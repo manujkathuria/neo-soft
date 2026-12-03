@@ -4,6 +4,7 @@ Working design for [issue #1](https://github.com/manujkathuria/neo-soft/issues/1
 
 ## Conventions
 
+- All application tables and Goose migration history live in the dedicated user_management schema, not public. The administrator bootstrap creates the namespace first; SQL explicitly qualifies table names. This is one shared application schema, not a separate schema per tenant.
 - Generate UUID identifiers in Go.
 - Store timestamps as timestamptz. Set created_at on insertion and maintain updated_at explicitly in update queries.
 - Foreign keys use ON DELETE RESTRICT unless explicitly stated otherwise. Referenced users, tenants, and memberships cannot be hard-deleted. The only cascade is from a deleted, unassigned role to its role_permissions mappings.
@@ -265,3 +266,13 @@ The initial is_admin role receives the full tenant permission catalog. Its manda
 | audit:read | Read tenant audit logs |
 
 Permission replacement on an is_admin role must retain this baseline. Custom roles may use any subset; administrator protection counts active memberships assigned an is_admin role. Self-service profile/password endpoints require valid authentication rather than tenant permissions. Platform tenant management and platform audit access require platform scope and current is_platform_admin status.
+
+## Database service accounts
+
+- neo_soft_migrator owns the user_management schema and its tables, including Goose history. It runs migrations and seed operations.
+- neo_soft_app has schema USAGE and explicit table/column grants for runtime workflows. It cannot create/alter tables or access Goose history. Permissions are read-only; audit logs permit SELECT and INSERT only. Global user email and platform-admin status are not writable by this role.
+- Neither service account has SUPERUSER, CREATEDB, CREATEROLE, REPLICATION, or BYPASSRLS. The local administrator retains database ownership.
+- scripts/db/bootstrap_roles.sql provisions accounts and the namespace; scripts/db/app_privileges.sql applies ownership and explicit grants after migrations. Credentials come from the environment and ignored local configuration. New tables receive no automatic application grants.
+- Local pg_hba.conf rules enforce SCRAM for these two roles when connecting to neo_soft through Unix socket or loopback. The example rules are in scripts/db/pg_hba.conf.example and precede broader trust rules. Other database and administrator authentication rules are unchanged.
+
+These are database service accounts, separate from application users and RBAC roles. Tenant isolation remains enforced by tenant-scoped application queries and composite constraints; these accounts do not themselves enforce per-tenant row visibility.
