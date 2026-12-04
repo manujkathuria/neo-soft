@@ -11,6 +11,8 @@ import (
 
 	"github.com/manujkathuria/neo-soft/internal/health"
 	"github.com/manujkathuria/neo-soft/internal/httpapi"
+	"github.com/manujkathuria/neo-soft/internal/memberships"
+	"github.com/manujkathuria/neo-soft/internal/rbac"
 	"testing"
 
 	"github.com/labstack/echo/v5"
@@ -37,7 +39,8 @@ func checkLoginEligibility(t *testing.T, ctx context.Context, db *sql.DB) {
 		t.Fatal(err)
 	}
 	sessions := auth.NewSessionHandler(auth.NewSessionService(auth.NewRepository(db), tokens))
-	router := httpapi.NewRouter(health.NewHandler(db), auth.NewHandler(service), sessions)
+	members := memberships.NewHandler(memberships.NewService(memberships.NewRepository(db), rbac.NewService(rbac.NewRepository(db))))
+	router := httpapi.NewRouter(health.NewHandler(db), auth.NewHandler(service), sessions, members)
 
 	for _, tc := range []struct {
 		name, code, setup string
@@ -74,6 +77,7 @@ func checkLoginEligibility(t *testing.T, ctx context.Context, db *sql.DB) {
 		})
 	}
 	t.Run("refresh and logout", func(t *testing.T) { checkSessionLifecycle(t, ctx, db, router, tokens, password) })
+	t.Run("RBAC and member listing", func(t *testing.T) { checkMembershipListing(t, ctx, db, router, password) })
 }
 
 func checkSessionLifecycle(t *testing.T, ctx context.Context, db *sql.DB, router *echo.Echo, tokens auth.Tokens, password string) {

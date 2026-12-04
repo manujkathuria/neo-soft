@@ -129,6 +129,57 @@ paths:
           $ref: '#/components/responses/InvalidSession'
         '500':
           $ref: '#/components/responses/SessionError'
+  /api/v1/tenant/memberships:
+    get:
+      operationId: listTenantMemberships
+      summary: List active members in the authenticated tenant
+      description: Requires user:read. Items sort by creation time descending, then membership ID descending.
+      security:
+        - tenantBearer: []
+      parameters:
+        - name: email
+          in: query
+          description: Exact email match after normalization.
+          schema: {type: string, maxLength: 254}
+        - name: role_id
+          in: query
+          description: Only include members assigned this role in the current tenant.
+          schema: {type: string, format: uuid}
+        - name: limit
+          in: query
+          schema: {type: integer, minimum: 1, maximum: 100, default: 20}
+        - name: offset
+          in: query
+          schema: {type: integer, minimum: 0, default: 0}
+      responses:
+        '200':
+          description: Page of active memberships with filtered total
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MembershipPage'
+        '400':
+          description: Invalid filter or pagination parameter
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
+        '401':
+          $ref: '#/components/responses/InvalidSession'
+        '403':
+          description: Missing user:read permission
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
+        '404':
+          description: Role does not exist in the authenticated tenant
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
+        '500':
+          description: The membership list could not be loaded
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
 components:
   securitySchemes:
     tenantBearer:
@@ -160,6 +211,24 @@ components:
                 type: string
                 enum: [ok]
   schemas:
+    MembershipPage:
+      type: object
+      required: [items, limit, offset, total]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required: [id, user_id, name, email, created_at]
+            properties:
+              id: {type: string, format: uuid}
+              user_id: {type: string, format: uuid}
+              name: {type: string}
+              email: {type: string}
+              created_at: {type: string, format: date-time}
+        limit: {type: integer}
+        offset: {type: integer}
+        total: {type: integer, format: int64}
     TenantLogin:
       type: object
       additionalProperties: false
