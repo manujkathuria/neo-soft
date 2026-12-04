@@ -18,6 +18,8 @@ import (
 	"github.com/manujkathuria/neo-soft/internal/auth"
 	"github.com/manujkathuria/neo-soft/internal/health"
 	"github.com/manujkathuria/neo-soft/internal/httpapi"
+	"github.com/manujkathuria/neo-soft/internal/memberships"
+	"github.com/manujkathuria/neo-soft/internal/rbac"
 )
 
 func run() error {
@@ -58,8 +60,9 @@ func run() error {
 		return fmt.Errorf("listen on %s: %w", addr, err)
 	}
 
+	members := memberships.NewHandler(memberships.NewService(memberships.NewRepository(db), rbac.NewService(rbac.NewRepository(db))))
 	server := &http.Server{
-		Handler:           httpapi.NewRouter(health.NewHandler(db), auth.NewHandler(authService), sessions),
+		Handler:           httpapi.NewRouter(health.NewHandler(db), auth.NewHandler(authService), sessions, members),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 	log.Printf("API listening on %s", listener.Addr())
