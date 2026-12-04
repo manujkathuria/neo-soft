@@ -8,15 +8,14 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
-
-	"github.com/manujkathuria/neo-soft/internal/health"
-	"github.com/manujkathuria/neo-soft/internal/httpapi"
-	"github.com/manujkathuria/neo-soft/internal/memberships"
-	"github.com/manujkathuria/neo-soft/internal/rbac"
 	"testing"
 
 	"github.com/labstack/echo/v5"
 	"github.com/manujkathuria/neo-soft/internal/auth"
+	"github.com/manujkathuria/neo-soft/internal/health"
+	"github.com/manujkathuria/neo-soft/internal/httpapi"
+	"github.com/manujkathuria/neo-soft/internal/memberships"
+	"github.com/manujkathuria/neo-soft/internal/rbac"
 	"github.com/manujkathuria/neo-soft/internal/seed"
 )
 
@@ -83,6 +82,7 @@ func checkLoginEligibility(t *testing.T, ctx context.Context, db *sql.DB) {
 	t.Run("RBAC and member listing", func(t *testing.T) { checkMembershipListing(t, ctx, db, router, password) })
 	t.Run("tenant member management", func(t *testing.T) { checkMemberManagement(t, ctx, db, router, password) })
 	t.Run("tenant role management", func(t *testing.T) { checkRoleManagement(t, ctx, db, router, password) })
+	t.Run("platform authentication", func(t *testing.T) { checkPlatformAuth(t, ctx, db, router, sessions, tokens, password) })
 }
 
 func checkSessionLifecycle(t *testing.T, ctx context.Context, db *sql.DB, router *echo.Echo, tokens auth.Tokens, password string) {

@@ -42,6 +42,18 @@ func (h SessionHandler) Logout(c *echo.Context, claims Claims) error {
 
 // RequireTenantSession supplies verified claims after checking live session state.
 func (h SessionHandler) RequireTenantSession(next func(*echo.Context, Claims) error) echo.HandlerFunc {
+	return h.requireScope("tenant", next)
+}
+
+func (h SessionHandler) RequirePlatformSession(next func(*echo.Context, Claims) error) echo.HandlerFunc {
+	return h.requireScope("platform", next)
+}
+
+func (h SessionHandler) RequireSession(next func(*echo.Context, Claims) error) echo.HandlerFunc {
+	return h.requireScope("", next)
+}
+
+func (h SessionHandler) requireScope(scope string, next func(*echo.Context, Claims) error) echo.HandlerFunc {
 	return func(c *echo.Context) error {
 		scheme, raw, ok := strings.Cut(c.Request().Header.Get("Authorization"), " ")
 		if !ok || !strings.EqualFold(scheme, "Bearer") || raw == "" {
@@ -50,6 +62,9 @@ func (h SessionHandler) RequireTenantSession(next func(*echo.Context, Claims) er
 		claims, err := h.service.Authenticate(c.Request().Context(), raw)
 		if err != nil {
 			return sessionError(c, err)
+		}
+		if scope != "" && claims.Scope != scope {
+			return sessionError(c, ErrInvalidCredentials)
 		}
 		return next(c, claims)
 	}

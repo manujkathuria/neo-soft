@@ -18,7 +18,7 @@ const (
 type Claims struct {
 	jwt.RegisteredClaims
 	SessionID string `json:"sid"`
-	TenantID  string `json:"tenant_id"`
+	TenantID  string `json:"tenant_id,omitempty"`
 	Scope     string `json:"scope"`
 }
 
@@ -32,13 +32,13 @@ func NewTokens(encodedKey string) (Tokens, error) {
 	return Tokens{key: key}, nil
 }
 
-func (t Tokens) issue(user, tenant, session string, now time.Time) (string, error) {
+func (t Tokens) issue(user, tenant, session, scope string, now time.Time) (string, error) {
 	claims := Claims{
 		RegisteredClaims: jwt.RegisteredClaims{
 			Subject: user, Issuer: tokenIssuer, Audience: jwt.ClaimStrings{tokenAudience},
 			IssuedAt: jwt.NewNumericDate(now), ExpiresAt: jwt.NewNumericDate(now.Add(accessLifetime)),
 		},
-		SessionID: session, TenantID: tenant, Scope: "tenant",
+		SessionID: session, TenantID: tenant, Scope: scope,
 	}
 	return jwt.NewWithClaims(jwt.SigningMethodHS256, claims).SignedString(t.key)
 }
@@ -48,10 +48,12 @@ func (t Tokens) Validate(raw string) (Claims, error) {
 	_, err := jwt.ParseWithClaims(raw, &claims, func(*jwt.Token) (any, error) { return t.key, nil },
 		jwt.WithValidMethods([]string{"HS256"}), jwt.WithIssuer(tokenIssuer),
 		jwt.WithAudience(tokenAudience), jwt.WithExpirationRequired(), jwt.WithIssuedAt())
-	if err != nil || claims.Scope != "tenant" || claims.IssuedAt == nil ||
+	validScope := claims.Scope == "tenant" && validID(claims.TenantID) ||
+		claims.Scope == "platform" && claims.TenantID == ""
+	if err != nil || !validScope || claims.IssuedAt == nil || claims.ExpiresAt == nil ||
 		!claims.ExpiresAt.After(claims.IssuedAt.Time) ||
-		!validID(claims.Subject) || !validID(claims.SessionID) || !validID(claims.TenantID) {
-		return Claims{}, errors.New("invalid tenant access token")
+		!validID(claims.Subject) || !validID(claims.SessionID) {
+		return Claims{}, errors.New("invalid access token")
 	}
 	return claims, nil
 }
