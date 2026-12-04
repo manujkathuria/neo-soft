@@ -17,6 +17,7 @@ import (
 	"github.com/manujkathuria/neo-soft/internal/memberships"
 	"github.com/manujkathuria/neo-soft/internal/rbac"
 	"github.com/manujkathuria/neo-soft/internal/seed"
+	"github.com/manujkathuria/neo-soft/internal/tenants"
 )
 
 func checkLoginEligibility(t *testing.T, ctx context.Context, db *sql.DB) {
@@ -42,7 +43,7 @@ func checkLoginEligibility(t *testing.T, ctx context.Context, db *sql.DB) {
 	access := rbac.NewService(rbacRepo)
 	members := memberships.NewHandler(memberships.NewService(memberships.NewRepository(db), access))
 	roles := rbac.NewRoleHandler(rbac.NewRoleService(rbacRepo, access))
-	router := httpapi.NewRouter(health.NewHandler(db), auth.NewHandler(service), sessions, members, roles)
+	router := httpapi.NewRouter(health.NewHandler(db), auth.NewHandler(service), sessions, members, roles, tenants.NewHandler(tenants.NewService(tenants.NewRepository(db))))
 
 	for _, tc := range []struct {
 		name, code, setup string
@@ -83,6 +84,7 @@ func checkLoginEligibility(t *testing.T, ctx context.Context, db *sql.DB) {
 	t.Run("tenant member management", func(t *testing.T) { checkMemberManagement(t, ctx, db, router, password) })
 	t.Run("tenant role management", func(t *testing.T) { checkRoleManagement(t, ctx, db, router, password) })
 	t.Run("platform authentication", func(t *testing.T) { checkPlatformAuth(t, ctx, db, router, sessions, tokens, password) })
+	t.Run("platform tenant management", func(t *testing.T) { checkPlatformTenants(t, ctx, db, router, password) })
 }
 
 func checkSessionLifecycle(t *testing.T, ctx context.Context, db *sql.DB, router *echo.Echo, tokens auth.Tokens, password string) {

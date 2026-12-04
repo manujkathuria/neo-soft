@@ -762,6 +762,149 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/ErrorResponse'}
+  /api/v1/platform/tenants:
+    post:
+      operationId: createPlatformTenant
+      summary: Create a tenant and its first administrator
+      security:
+        - platformBearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CreateTenant'}
+      responses:
+        '201':
+          description: Tenant operation completed
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Tenant'}
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
+        '401':
+          description: Missing or invalid platform session
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
+        '409':
+          description: Tenant code already exists or tenant has no active administrator
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
+        '500':
+          description: Unable to complete tenant operation
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
+    get:
+      operationId: listPlatformTenants
+      summary: List platform tenants
+      security:
+        - platformBearer: []
+      parameters:
+        - {name: code, in: query, schema: {type: string}}
+        - {name: status, in: query, schema: {$ref: "#/components/schemas/TenantStatus"}}
+        - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 20}}
+        - {name: offset, in: query, schema: {type: integer, minimum: 0, default: 0}}
+      responses:
+        '200':
+          description: Tenant operation completed
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TenantPage'}
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
+        '401':
+          description: Missing or invalid platform session
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
+        '500':
+          description: Unable to complete tenant operation
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
+  /api/v1/platform/tenants/{id}:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      operationId: getPlatformTenant
+      summary: View a tenant
+      security:
+        - platformBearer: []
+      responses:
+        '200':
+          description: Tenant operation completed
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Tenant'}
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
+        '401':
+          description: Missing or invalid platform session
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
+        '404':
+          description: Tenant not found
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
+        '500':
+          description: Unable to complete tenant operation
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
+    patch:
+      operationId: updatePlatformTenant
+      summary: Update tenant name, code, or status
+      security:
+        - platformBearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/UpdateTenant'}
+      responses:
+        '200':
+          description: Tenant operation completed
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Tenant'}
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
+        '401':
+          description: Missing or invalid platform session
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
+        '404':
+          description: Tenant not found
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
+        '409':
+          description: Tenant code already exists or tenant has no active administrator
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
+        '500':
+          description: Unable to complete tenant operation
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
 components:
   securitySchemes:
     platformBearer:
@@ -797,6 +940,61 @@ components:
                 type: string
                 enum: [ok]
   schemas:
+    TenantStatus:
+      type: string
+      enum: [active, suspended]
+    TenantCode:
+      type: string
+      maxLength: 100
+      pattern: '^[a-z0-9]+(-[a-z0-9]+)*$'
+    Tenant:
+      type: object
+      required: [id, name, code, status, created_at, updated_at]
+      properties:
+        id: {type: string, format: uuid}
+        name: {type: string}
+        code: {$ref: '#/components/schemas/TenantCode'}
+        status: {$ref: '#/components/schemas/TenantStatus'}
+        created_at: {type: string, format: date-time}
+        updated_at: {type: string, format: date-time}
+    TenantPage:
+      type: object
+      required: [items, limit, offset, total]
+      properties:
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/Tenant'}
+        limit: {type: integer}
+        offset: {type: integer}
+        total: {type: integer, format: int64}
+    CreateTenant:
+      type: object
+      additionalProperties: false
+      required: [name, code, admin]
+      properties:
+        name: {type: string, minLength: 1, maxLength: 200}
+        code: {$ref: '#/components/schemas/TenantCode'}
+        admin:
+          type: object
+          additionalProperties: false
+          required: [email]
+          description: Existing accounts keep their name and password. New accounts require both fields.
+          properties:
+            email: {type: string, format: email, maxLength: 254}
+            name: {type: string, minLength: 1, maxLength: 200}
+            password:
+              type: string
+              format: password
+              description: Initial password of 12–72 bytes.
+    UpdateTenant:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      description: Suspension revokes existing tenant sessions. Reactivation requires an active tenant administrator.
+      properties:
+        name: {type: string, minLength: 1, maxLength: 200}
+        code: {$ref: '#/components/schemas/TenantCode'}
+        status: {$ref: '#/components/schemas/TenantStatus'}
     RoleName:
       type: object
       additionalProperties: false

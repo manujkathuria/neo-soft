@@ -20,6 +20,7 @@ import (
 	"github.com/manujkathuria/neo-soft/internal/httpapi"
 	"github.com/manujkathuria/neo-soft/internal/memberships"
 	"github.com/manujkathuria/neo-soft/internal/rbac"
+	"github.com/manujkathuria/neo-soft/internal/tenants"
 )
 
 func run() error {
@@ -65,7 +66,7 @@ func run() error {
 	members := memberships.NewHandler(memberships.NewService(memberships.NewRepository(db), access))
 	roles := rbac.NewRoleHandler(rbac.NewRoleService(rbacRepo, access))
 	server := &http.Server{
-		Handler:           httpapi.NewRouter(health.NewHandler(db), auth.NewHandler(authService), sessions, members, roles),
+		Handler:           httpapi.NewRouter(health.NewHandler(db), auth.NewHandler(authService), sessions, members, roles, tenants.NewHandler(tenants.NewService(tenants.NewRepository(db)))),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 	log.Printf("API listening on %s", listener.Addr())
