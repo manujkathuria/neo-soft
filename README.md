@@ -17,6 +17,8 @@ Generate a local signing key with `openssl rand -base64 32` and store it in `.en
 
 `POST /api/v1/auth/tenant/login` accepts JSON with `email`, `password`, and `tenant_code`. A successful login returns a 15-minute access JWT and a refresh token associated with a seven-day session. Keep both tokens private. Priya can use either seeded tenant code with her seed password.
 
+Send the current refresh token to `POST /api/v1/auth/refresh` as JSON. Replace your stored tokens with the response. The old refresh token is invalid after rotation. Send the access JWT as an Authorization bearer token to `POST /api/v1/auth/logout` to revoke the session.
+
 The [OpenAPI spec](openapi.yaml) describes the available endpoints and their responses.
 
 ## Local database setup

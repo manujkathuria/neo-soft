@@ -22,7 +22,7 @@ func TestHealthRouteRegistration(t *testing.T) {
 	if err := db.Close(); err != nil {
 		t.Fatal(err)
 	}
-	router := httpapi.NewRouter(health.NewHandler(db), auth.Handler{})
+	router := httpapi.NewRouter(health.NewHandler(db), auth.Handler{}, auth.SessionHandler{})
 	for path, want := range map[string]int{"/healthz": http.StatusOK, "/readyz": http.StatusServiceUnavailable} {
 		response := httptest.NewRecorder()
 		router.ServeHTTP(response, httptest.NewRequest(http.MethodGet, path, nil))

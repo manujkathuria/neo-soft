@@ -41,10 +41,13 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	authService, err := auth.NewService(auth.NewRepository(db), tokens)
+	authRepo := auth.NewRepository(db)
+	authService, err := auth.NewService(authRepo, tokens)
 	if err != nil {
 		return fmt.Errorf("initialize authentication: %w", err)
 	}
+
+	sessions := auth.NewSessionHandler(auth.NewSessionService(authRepo, tokens))
 
 	addr := os.Getenv("API_ADDR")
 	if addr == "" {
@@ -56,7 +59,7 @@ func run() error {
 	}
 
 	server := &http.Server{
-		Handler:           httpapi.NewRouter(health.NewHandler(db), auth.NewHandler(authService)),
+		Handler:           httpapi.NewRouter(health.NewHandler(db), auth.NewHandler(authService), sessions),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 	log.Printf("API listening on %s", listener.Addr())
