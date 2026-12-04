@@ -4,9 +4,13 @@ import (
 	"context"
 	"database/sql"
 	"encoding/base64"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"strings"
+
+	"github.com/manujkathuria/neo-soft/internal/health"
+	"github.com/manujkathuria/neo-soft/internal/httpapi"
 	"testing"
 
 	"github.com/labstack/echo/v5"
@@ -32,8 +36,8 @@ func checkLoginEligibility(t *testing.T, ctx context.Context, db *sql.DB) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	router := echo.New()
-	router.POST("/api/v1/auth/tenant/login", auth.NewHandler(service).TenantLogin)
+	sessions := auth.NewSessionHandler(auth.NewSessionService(auth.NewRepository(db), tokens))
+	router := httpapi.NewRouter(health.NewHandler(db), auth.NewHandler(service), sessions)
 
 	for _, tc := range []struct {
 		name, code, setup string
@@ -68,5 +72,77 @@ func checkLoginEligibility(t *testing.T, ctx context.Context, db *sql.DB) {
 				t.Fatalf("expected zero sessions and one scoped audit failure, got %d and %d: %v", sessions, failures, err)
 			}
 		})
+	}
+	t.Run("refresh and logout", func(t *testing.T) { checkSessionLifecycle(t, ctx, db, router, tokens, password) })
+}
+
+func checkSessionLifecycle(t *testing.T, ctx context.Context, db *sql.DB, router *echo.Echo, tokens auth.Tokens, password string) {
+	post := func(path, body, bearer string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/auth/"+path, strings.NewReader(body)).WithContext(ctx)
+		if bearer != "" {
+			req.Header.Set("Authorization", "Bearer "+bearer)
+		}
+		response := httptest.NewRecorder()
+		router.ServeHTTP(response, req)
+		return response
+	}
+	readTokens := func(response *httptest.ResponseRecorder) auth.LoginResult {
+		t.Helper()
+		var result auth.LoginResult
+		if response.Code != http.StatusOK || json.Unmarshal(response.Body.Bytes(), &result) != nil ||
+			result.AccessToken == "" || result.RefreshToken == "" {
+			t.Fatalf("expected token response, got HTTP %d", response.Code)
+		}
+		return result
+	}
+
+	login := readTokens(post("tenant/login", `{"email":"rohan@example.com","password":"`+password+`","tenant_code":"narmada-services"}`, ""))
+	claims, err := tokens.Validate(login.AccessToken)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var before, after string
+	if err := db.QueryRowContext(ctx, "SELECT expires_at::text FROM user_management.sessions WHERE id=$1", claims.SessionID).Scan(&before); err != nil {
+		t.Fatal(err)
+	}
+	refreshBody := func(raw string) string { return `{"refresh_token":"` + raw + `"}` }
+	results := make(chan *httptest.ResponseRecorder, 2)
+	for range 2 {
+		go func() { results <- post("refresh", refreshBody(login.RefreshToken), "") }()
+	}
+	successes, denials := 0, 0
+	var rotated auth.LoginResult
+	for range 2 {
+		response := <-results
+		switch response.Code {
+		case http.StatusOK:
+			successes++
+			rotated = readTokens(response)
+		case http.StatusUnauthorized:
+			denials++
+		}
+	}
+	if successes != 1 || denials != 1 || rotated.RefreshToken == login.RefreshToken {
+		t.Fatalf("expected one rotation and one denial, got %d and %d", successes, denials)
+	}
+	if retry := post("refresh", refreshBody(login.RefreshToken), ""); retry.Code != http.StatusUnauthorized {
+		t.Fatalf("rotated token returned %d", retry.Code)
+	}
+	newClaims, err := tokens.Validate(rotated.AccessToken)
+	if err != nil || newClaims.SessionID != claims.SessionID ||
+		newClaims.TenantID != claims.TenantID || newClaims.Subject != claims.Subject {
+		t.Fatal("rotation changed the session identity or scope")
+	}
+	if err := db.QueryRowContext(ctx, "SELECT expires_at::text FROM user_management.sessions WHERE id=$1", claims.SessionID).Scan(&after); err != nil || after != before {
+		t.Fatalf("rotation changed expiration: %v", err)
+	}
+	if logout := post("logout", "", rotated.AccessToken); logout.Code != http.StatusNoContent {
+		t.Fatalf("logout returned %d", logout.Code)
+	}
+	if logout := post("logout", "", rotated.AccessToken); logout.Code != http.StatusUnauthorized {
+		t.Fatalf("revoked access token returned %d", logout.Code)
+	}
+	if refresh := post("refresh", refreshBody(rotated.RefreshToken), ""); refresh.Code != http.StatusUnauthorized {
+		t.Fatalf("revoked refresh token returned %d", refresh.Code)
 	}
 }

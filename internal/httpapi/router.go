@@ -7,10 +7,12 @@ import (
 	"github.com/manujkathuria/neo-soft/internal/health"
 )
 
-func NewRouter(healthHandler health.Handler, authHandler auth.Handler) *echo.Echo {
+func NewRouter(healthHandler health.Handler, authHandler auth.Handler, sessions auth.SessionHandler) *echo.Echo {
 	router := echo.New()
 	router.GET("/healthz", healthHandler.Live)
 	router.GET("/readyz", healthHandler.Ready)
 	router.POST("/api/v1/auth/tenant/login", authHandler.TenantLogin)
+	router.POST("/api/v1/auth/refresh", sessions.Refresh)
+	router.POST("/api/v1/auth/logout", sessions.RequireTenantSession(sessions.Logout))
 	return router
 }

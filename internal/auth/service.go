@@ -3,9 +3,6 @@ package auth
 import (
 	"context"
 	"crypto/rand"
-	"crypto/sha256"
-	"encoding/base64"
-	"encoding/hex"
 	"errors"
 	"fmt"
 	"time"
@@ -67,15 +64,14 @@ func (s *Service) Login(ctx context.Context, input LoginInput) (LoginResult, err
 			return nil, nil
 		}
 		id := newSessionID()
-		refresh := base64.RawURLEncoding.EncodeToString(randomBytes(32))
-		digest := sha256.Sum256([]byte(refresh))
+		refresh := newRefreshToken()
 		now := time.Now()
 		access, err := s.tokens.issue(state.userID, state.tenantID, id, now)
 		if err != nil {
 			return nil, err
 		}
 		result = LoginResult{AccessToken: access, RefreshToken: refresh, TokenType: "Bearer", ExpiresIn: int(accessLifetime.Seconds())}
-		return &session{id: id, refreshHash: hex.EncodeToString(digest[:]), expiresAt: now.Add(7 * 24 * time.Hour)}, nil
+		return &session{id: id, refreshHash: refreshHash(refresh), expiresAt: now.Add(7 * 24 * time.Hour)}, nil
 	})
 	if err != nil {
 		return LoginResult{}, err
