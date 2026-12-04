@@ -17,6 +17,8 @@ Generate a local signing key with `openssl rand -base64 32` and store it in `.en
 
 `POST /api/v1/auth/tenant/login` accepts JSON with `email`, `password`, and `tenant_code`. A successful login returns a 15-minute access JWT and a refresh token associated with a seven-day session. Keep both tokens private. Priya can use either seeded tenant code with her seed password.
 
+The [OpenAPI spec](openapi.yaml) describes the available endpoints and their responses.
+
 ## Local database setup
 
 Requires Go 1.27.1+ and PostgreSQL 16+. Goose v3.30.2 and pgx v5.13.0 are pinned in go.mod; no global Goose installation is needed.

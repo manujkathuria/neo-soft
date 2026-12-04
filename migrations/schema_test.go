@@ -75,6 +75,7 @@ func TestSchema(t *testing.T) {
 		t.Fatalf("repeated up must be a no-op: %v", err)
 	}
 	t.Run("database privileges", func(t *testing.T) { checkPrivileges(t, ctx, db) })
+	t.Run("tenant login eligibility", func(t *testing.T) { checkLoginEligibility(t, ctx, db) })
 }
 
 func checkPrivileges(t *testing.T, ctx context.Context, db *sql.DB) {
