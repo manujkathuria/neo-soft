@@ -39,8 +39,11 @@ func checkLoginEligibility(t *testing.T, ctx context.Context, db *sql.DB) {
 		t.Fatal(err)
 	}
 	sessions := auth.NewSessionHandler(auth.NewSessionService(auth.NewRepository(db), tokens))
-	members := memberships.NewHandler(memberships.NewService(memberships.NewRepository(db), rbac.NewService(rbac.NewRepository(db))))
-	router := httpapi.NewRouter(health.NewHandler(db), auth.NewHandler(service), sessions, members)
+	rbacRepo := rbac.NewRepository(db)
+	access := rbac.NewService(rbacRepo)
+	members := memberships.NewHandler(memberships.NewService(memberships.NewRepository(db), access))
+	roles := rbac.NewRoleHandler(rbac.NewRoleService(rbacRepo, access))
+	router := httpapi.NewRouter(health.NewHandler(db), auth.NewHandler(service), sessions, members, roles)
 
 	for _, tc := range []struct {
 		name, code, setup string
@@ -79,6 +82,7 @@ func checkLoginEligibility(t *testing.T, ctx context.Context, db *sql.DB) {
 	t.Run("refresh and logout", func(t *testing.T) { checkSessionLifecycle(t, ctx, db, router, tokens, password) })
 	t.Run("RBAC and member listing", func(t *testing.T) { checkMembershipListing(t, ctx, db, router, password) })
 	t.Run("tenant member management", func(t *testing.T) { checkMemberManagement(t, ctx, db, router, password) })
+	t.Run("tenant role management", func(t *testing.T) { checkRoleManagement(t, ctx, db, router, password) })
 }
 
 func checkSessionLifecycle(t *testing.T, ctx context.Context, db *sql.DB, router *echo.Echo, tokens auth.Tokens, password string) {
