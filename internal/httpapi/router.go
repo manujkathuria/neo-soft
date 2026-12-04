@@ -7,9 +7,10 @@ import (
 	"github.com/manujkathuria/neo-soft/internal/health"
 	"github.com/manujkathuria/neo-soft/internal/memberships"
 	"github.com/manujkathuria/neo-soft/internal/rbac"
+	"github.com/manujkathuria/neo-soft/internal/tenants"
 )
 
-func NewRouter(healthHandler health.Handler, authHandler auth.Handler, sessions auth.SessionHandler, members memberships.Handler, roles rbac.RoleHandler) *echo.Echo {
+func NewRouter(healthHandler health.Handler, authHandler auth.Handler, sessions auth.SessionHandler, members memberships.Handler, roles rbac.RoleHandler, tenantHandler tenants.Handler) *echo.Echo {
 	router := echo.New()
 	router.GET("/healthz", healthHandler.Live)
 	router.GET("/readyz", healthHandler.Ready)
@@ -30,5 +31,9 @@ func NewRouter(healthHandler health.Handler, authHandler auth.Handler, sessions 
 	router.DELETE("/api/v1/tenant/roles/:id", sessions.RequireTenantSession(roles.DeleteRole))
 	router.PUT("/api/v1/tenant/roles/:id/permissions", sessions.RequireTenantSession(roles.ReplacePermissions))
 	router.PUT("/api/v1/tenant/memberships/:id/roles", sessions.RequireTenantSession(roles.ReplaceAssignments))
+	router.POST("/api/v1/platform/tenants", sessions.RequirePlatformSession(tenantHandler.Create))
+	router.GET("/api/v1/platform/tenants", sessions.RequirePlatformSession(tenantHandler.List))
+	router.GET("/api/v1/platform/tenants/:id", sessions.RequirePlatformSession(tenantHandler.Get))
+	router.PATCH("/api/v1/platform/tenants/:id", sessions.RequirePlatformSession(tenantHandler.Update))
 	return router
 }
