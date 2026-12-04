@@ -2,6 +2,17 @@
 
 Multi-tenant user management backend in Go and PostgreSQL. Implementation is in progress; the current code provides schema migrations, repeatable showcase seed data, and PostgreSQL integration tests. REST endpoints and Docker Compose follow separately.
 
+## Run the API
+
+From the repository root, start the Echo server with `go run ./cmd/api`.
+In another terminal, run `curl -i http://127.0.0.1:8080/healthz`.
+Expect HTTP 200 and `{"status":"ok"}`. This endpoint checks that the HTTP server is alive and works without PostgreSQL.
+
+Set `API_ADDR` to override the default bind address of `127.0.0.1:8080`.
+On SIGINT or SIGTERM, the server stops accepting connections and gives active requests up to 10 seconds to finish.
+
+`cmd/api` handles startup and shutdown. `internal/httpapi` owns Echo routing and HTTP handlers. Handlers use the request context for request-scoped work.
+
 ## Local database setup
 
 Requires Go 1.27.1+ and PostgreSQL 16+. Goose v3.30.2 and pgx v5.13.0 are pinned in go.mod; no global Goose installation is needed.
