@@ -2,6 +2,8 @@
 
 Multi-tenant user management backend in Go and PostgreSQL. The API covers tenant and platform authentication, tenant management, memberships, RBAC, self-service profiles, and scoped audit logs.
 
+Read the [assessment design summary](docs/design/design-summary.md) for the architecture, security model, and trade-offs.
+
 ## Run the showcase with Docker Compose
 
 Requires Docker Engine with the Compose plugin and OpenSSL. From a fresh checkout:
