@@ -1,6 +1,35 @@
 # NeoSOFT user management
 
-Multi-tenant user management backend in Go and PostgreSQL. Implementation is in progress; the current code provides schema migrations, repeatable showcase seed data, and PostgreSQL integration tests. REST endpoints and Docker Compose follow separately.
+Multi-tenant user management backend in Go and PostgreSQL. The API covers tenant and platform authentication, tenant management, memberships, RBAC, self-service profiles, and scoped audit logs.
+
+## Run the showcase with Docker Compose
+
+Requires Docker Engine with the Compose plugin and OpenSSL. From a fresh checkout:
+
+```sh
+sh scripts/compose-env.sh
+docker compose --env-file .env.compose up --build -d
+curl --fail http://127.0.0.1:8080/readyz
+```
+
+Open [Swagger UI](http://127.0.0.1:8080/docs/) to call the API. The generated `.env.compose` holds the showcase passwords. Compose starts PostgreSQL, then a one-time service provisions the database accounts, migrates, applies app grants, and seeds the database. The API starts after setup succeeds and connects as `neo_soft_app`.
+
+| Login endpoint | Email | Password variable | Tenant code |
+|---|---|---|---|
+| `/api/v1/auth/tenant/login` | priya@example.com | `SEED_PRIYA_PASSWORD` | `sahyadri-tech` or `narmada-services` |
+| `/api/v1/auth/platform/login` | platform.admin@example.com | `SEED_PLATFORM_ADMIN_PASSWORD` | Omit |
+
+In Swagger UI, use **Try it out** on the relevant login operation. Copy the returned `access_token` into **Authorize** under `tenantBearer` or `platformBearer`. Swagger adds the Bearer prefix. Try `GET /api/v1/tenant/memberships` or `GET /api/v1/platform/tenants` to confirm the scope.
+
+The API and Swagger UI share a loopback port. If 8080 is in use, set `NEO_SOFT_PORT` when starting Compose. For a remote VM, forward the chosen port through SSH, for example `ssh -N -L 8080:127.0.0.1:18080 user@vm` for a stack started with `NEO_SOFT_PORT=18080`.
+
+```sh
+docker compose --env-file .env.compose ps -a
+docker compose --env-file .env.compose logs setup
+docker compose --env-file .env.compose down
+```
+
+`down` preserves database data in the named volume. Keep `.env.compose` with that volume so PostgreSQL retains its original administrator credentials. For a disposable showcase reset, `down -v` deletes the database volume and all its data.
 
 ## Run the API
 
@@ -54,13 +83,13 @@ psql -X -d neo_soft -v ON_ERROR_STOP=1 -f scripts/db/app_privileges.sql
 
 The two login roles are neo_soft_migrator and neo_soft_app. Neither is a superuser or can create databases or roles. The migrator owns user_management. The app has schema USAGE and explicit table/column grants, without DDL or Goose-history access. Permissions are read-only; audit logs allow SELECT and INSERT only. Global user email and platform-admin status cannot be updated by the app database role. Passwords are stored as SCRAM verifiers; server authentication policy is controlled separately by pg_hba.conf.
 
-The bootstrap revokes PUBLIC database access and PUBLIC schema creation in this project database. Your local database administrator retains ownership. Roles are cluster-wide and dedicated to this project. Re-running bootstrap reapplies the passwords supplied in the environment. New tables require explicit grants after migration; there are no blanket default table grants. Rerun app_privileges.sql after rollback/reapplication. Use APP_DATABASE_URL only for the future runtime, never MIGRATOR_DATABASE_URL.
+The bootstrap revokes PUBLIC database access and PUBLIC schema creation in this project database. Your local database administrator retains ownership. Roles are cluster-wide and dedicated to this project. Re-running bootstrap reapplies the passwords supplied in the environment. New tables require explicit grants after migration; there are no blanket default table grants. Rerun app_privileges.sql after rollback/reapplication. Use APP_DATABASE_URL for the API runtime and MIGRATOR_DATABASE_URL for migrations and seeds.
 
 Local credentials are ignored by Git; this setup generates no application-user seed data.
 
 For password enforcement, locate the server configuration with SHOW hba_file, back it up, and place the rules in [scripts/db/pg_hba.conf.example](scripts/db/pg_hba.conf.example) before broader trust rules. Reload with SELECT pg_reload_conf() and check pg_hba_file_rules for errors. These rules cover only neo_soft and its two service accounts on Unix socket and loopback connections; other database and administrator rules remain unchanged. Provisioning roles does not itself edit the shared server configuration.
 
-The local Mac installation now has these project-specific SCRAM rules. Both accounts have been checked over Unix socket, IPv4, and IPv6: valid passwords succeed and invalid passwords fail. Remote access and transport security require separate deployment configuration.
+The Compose database requires SCRAM for network connections. For a native installation, verify that the matching rules require a password.
 
 For another installation, supply its PostgreSQL connection string through DATABASE_URL. Keep credentials out of source control.
 

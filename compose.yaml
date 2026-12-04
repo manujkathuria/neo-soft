@@ -1,0 +1,46 @@
+services:
+  db:
+    image: postgres:16-bookworm
+    environment:
+      POSTGRES_DB: neo_soft
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run sh scripts/compose-env.sh first}
+      POSTGRES_HOST_AUTH_METHOD: scram-sha-256
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "neo_soft"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  setup:
+    build:
+      context: .
+      target: setup
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run sh scripts/compose-env.sh first}
+      MIGRATOR_PASSWORD: ${MIGRATOR_PASSWORD:?Run sh scripts/compose-env.sh first}
+      APP_PASSWORD: ${APP_PASSWORD:?Run sh scripts/compose-env.sh first}
+      SEED_PLATFORM_ADMIN_PASSWORD: ${SEED_PLATFORM_ADMIN_PASSWORD:?Run sh scripts/compose-env.sh first}
+      SEED_PRIYA_PASSWORD: ${SEED_PRIYA_PASSWORD:?Run sh scripts/compose-env.sh first}
+      SEED_ROHAN_PASSWORD: ${SEED_ROHAN_PASSWORD:?Run sh scripts/compose-env.sh first}
+
+  api:
+    build:
+      context: .
+      target: api
+    depends_on:
+      setup:
+        condition: service_completed_successfully
+    environment:
+      APP_DATABASE_URL: postgres://neo_soft_app@db:5432/neo_soft?sslmode=disable
+      PGPASSWORD: ${APP_PASSWORD:?Run sh scripts/compose-env.sh first}
+      AUTH_JWT_KEY: ${AUTH_JWT_KEY:?Run sh scripts/compose-env.sh first}
+    ports:
+      - "127.0.0.1:${NEO_SOFT_PORT:-8080}:8080"
+
+volumes:
+  postgres-data:
