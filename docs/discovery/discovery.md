@@ -63,7 +63,7 @@ Priya is an administrator at Sahyadri Technologies and a viewer at Narmada Servi
 - Unit and integration tests, including cross-tenant access tests.
 - OpenAPI documentation, database ER diagram, README setup guide, and Docker Compose.
 - A 1–2 page design document covering architecture, isolation, RBAC, tokens, scaling, trade-offs, and next steps.
-- Backend first; a small React login app is also in scope, with UI details deferred.
+- Backend first. Swagger UI is the reviewer interface. A React app is outside scope.
 
 ## Outside the initial scope
 
@@ -75,7 +75,7 @@ Priya is an administrator at Sahyadri Technologies and a viewer at Narmada Servi
 
 ## Next discussions
 
-Agree on backend design and implementation milestones one decision at a time. Confirm the assessment deadline; discuss React UI details after backend work.
+Agree on backend design and implementation milestones one decision at a time. Confirm the assessment deadline and verify the reviewer setup from a fresh checkout.
 
 Repository: https://github.com/manujkathuria/neo-soft
 

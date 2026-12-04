@@ -66,8 +66,13 @@ func run() error {
 	access := rbac.NewService(rbacRepo)
 	members := memberships.NewHandler(memberships.NewService(memberships.NewRepository(db), access))
 	roles := rbac.NewRoleHandler(rbac.NewRoleService(rbacRepo, access))
+	router := httpapi.NewRouter(health.NewHandler(db), auth.NewHandler(authService), sessions, members, roles, tenants.NewHandler(tenants.NewService(tenants.NewRepository(db))), auth.NewProfileHandler(auth.NewProfileService(authRepo)), audit.NewHandler(audit.NewService(audit.NewRepository(db), access)))
+	if dir := os.Getenv("API_DOCS_DIR"); dir != "" {
+		httpapi.RegisterDocs(router, dir)
+	}
+
 	server := &http.Server{
-		Handler:           httpapi.NewRouter(health.NewHandler(db), auth.NewHandler(authService), sessions, members, roles, tenants.NewHandler(tenants.NewService(tenants.NewRepository(db))), auth.NewProfileHandler(auth.NewProfileService(authRepo)), audit.NewHandler(audit.NewService(audit.NewRepository(db), access))),
+		Handler:           router,
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 	log.Printf("API listening on %s", listener.Addr())
