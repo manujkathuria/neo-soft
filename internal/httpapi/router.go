@@ -3,6 +3,7 @@ package httpapi
 import (
 	"github.com/labstack/echo/v5"
 
+	"github.com/manujkathuria/neo-soft/internal/audit"
 	"github.com/manujkathuria/neo-soft/internal/auth"
 	"github.com/manujkathuria/neo-soft/internal/health"
 	"github.com/manujkathuria/neo-soft/internal/memberships"
@@ -10,7 +11,7 @@ import (
 	"github.com/manujkathuria/neo-soft/internal/tenants"
 )
 
-func NewRouter(healthHandler health.Handler, authHandler auth.Handler, sessions auth.SessionHandler, members memberships.Handler, roles rbac.RoleHandler, tenantHandler tenants.Handler) *echo.Echo {
+func NewRouter(healthHandler health.Handler, authHandler auth.Handler, sessions auth.SessionHandler, members memberships.Handler, roles rbac.RoleHandler, tenantHandler tenants.Handler, profile auth.ProfileHandler, auditHandler audit.Handler) *echo.Echo {
 	router := echo.New()
 	router.GET("/healthz", healthHandler.Live)
 	router.GET("/readyz", healthHandler.Ready)
@@ -35,5 +36,10 @@ func NewRouter(healthHandler health.Handler, authHandler auth.Handler, sessions 
 	router.GET("/api/v1/platform/tenants", sessions.RequirePlatformSession(tenantHandler.List))
 	router.GET("/api/v1/platform/tenants/:id", sessions.RequirePlatformSession(tenantHandler.Get))
 	router.PATCH("/api/v1/platform/tenants/:id", sessions.RequirePlatformSession(tenantHandler.Update))
+	router.GET("/api/v1/auth/me", sessions.RequireSession(profile.Get))
+	router.PATCH("/api/v1/auth/me", sessions.RequireSession(profile.Update))
+	router.PUT("/api/v1/auth/me/password", sessions.RequireSession(profile.ChangePassword))
+	router.GET("/api/v1/tenant/audit-logs", sessions.RequireTenantSession(auditHandler.List))
+	router.GET("/api/v1/platform/audit-logs", sessions.RequirePlatformSession(auditHandler.List))
 	return router
 }

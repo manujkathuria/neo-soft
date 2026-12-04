@@ -22,8 +22,16 @@ const eligibleSession = `
 	)`
 
 func (r *Repository) active(ctx context.Context, claims Claims) (bool, error) {
+	return sessionActive(ctx, r.db, claims)
+}
+
+type rowQuerier interface {
+	QueryRowContext(context.Context, string, ...any) *sql.Row
+}
+
+func sessionActive(ctx context.Context, db rowQuerier, claims Claims) (bool, error) {
 	var active bool
-	err := r.db.QueryRowContext(ctx, `SELECT EXISTS (
+	err := db.QueryRowContext(ctx, `SELECT EXISTS (
 		SELECT 1 FROM user_management.sessions s WHERE s.id=$1 AND s.user_id=$2
 		AND s.tenant_id IS NOT DISTINCT FROM NULLIF($3,'')::uuid AND s.scope=$4 AND `+eligibleSession+`
 	)`, claims.SessionID, claims.Subject, claims.TenantID, claims.Scope).Scan(&active)
