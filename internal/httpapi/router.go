@@ -6,9 +6,10 @@ import (
 	"github.com/manujkathuria/neo-soft/internal/auth"
 	"github.com/manujkathuria/neo-soft/internal/health"
 	"github.com/manujkathuria/neo-soft/internal/memberships"
+	"github.com/manujkathuria/neo-soft/internal/rbac"
 )
 
-func NewRouter(healthHandler health.Handler, authHandler auth.Handler, sessions auth.SessionHandler, members memberships.Handler) *echo.Echo {
+func NewRouter(healthHandler health.Handler, authHandler auth.Handler, sessions auth.SessionHandler, members memberships.Handler, roles rbac.RoleHandler) *echo.Echo {
 	router := echo.New()
 	router.GET("/healthz", healthHandler.Live)
 	router.GET("/readyz", healthHandler.Ready)
@@ -20,5 +21,13 @@ func NewRouter(healthHandler health.Handler, authHandler auth.Handler, sessions 
 	router.POST("/api/v1/tenant/users", sessions.RequireTenantSession(members.CreateUser))
 	router.POST("/api/v1/tenant/memberships", sessions.RequireTenantSession(members.AddExisting))
 	router.DELETE("/api/v1/tenant/memberships/:id", sessions.RequireTenantSession(members.Delete))
+	router.GET("/api/v1/tenant/permissions", sessions.RequireTenantSession(roles.ListCatalog))
+	router.GET("/api/v1/tenant/roles", sessions.RequireTenantSession(roles.ListRoles))
+	router.POST("/api/v1/tenant/roles", sessions.RequireTenantSession(roles.CreateRole))
+	router.GET("/api/v1/tenant/roles/:id", sessions.RequireTenantSession(roles.GetRole))
+	router.PATCH("/api/v1/tenant/roles/:id", sessions.RequireTenantSession(roles.RenameRole))
+	router.DELETE("/api/v1/tenant/roles/:id", sessions.RequireTenantSession(roles.DeleteRole))
+	router.PUT("/api/v1/tenant/roles/:id/permissions", sessions.RequireTenantSession(roles.ReplacePermissions))
+	router.PUT("/api/v1/tenant/memberships/:id/roles", sessions.RequireTenantSession(roles.ReplaceAssignments))
 	return router
 }

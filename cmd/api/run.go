@@ -60,9 +60,12 @@ func run() error {
 		return fmt.Errorf("listen on %s: %w", addr, err)
 	}
 
-	members := memberships.NewHandler(memberships.NewService(memberships.NewRepository(db), rbac.NewService(rbac.NewRepository(db))))
+	rbacRepo := rbac.NewRepository(db)
+	access := rbac.NewService(rbacRepo)
+	members := memberships.NewHandler(memberships.NewService(memberships.NewRepository(db), access))
+	roles := rbac.NewRoleHandler(rbac.NewRoleService(rbacRepo, access))
 	server := &http.Server{
-		Handler:           httpapi.NewRouter(health.NewHandler(db), auth.NewHandler(authService), sessions, members),
+		Handler:           httpapi.NewRouter(health.NewHandler(db), auth.NewHandler(authService), sessions, members, roles),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 	log.Printf("API listening on %s", listener.Addr())
