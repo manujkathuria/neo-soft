@@ -78,6 +78,7 @@ func checkLoginEligibility(t *testing.T, ctx context.Context, db *sql.DB) {
 	}
 	t.Run("refresh and logout", func(t *testing.T) { checkSessionLifecycle(t, ctx, db, router, tokens, password) })
 	t.Run("RBAC and member listing", func(t *testing.T) { checkMembershipListing(t, ctx, db, router, password) })
+	t.Run("tenant member management", func(t *testing.T) { checkMemberManagement(t, ctx, db, router, password) })
 }
 
 func checkSessionLifecycle(t *testing.T, ctx context.Context, db *sql.DB, router *echo.Echo, tokens auth.Tokens, password string) {

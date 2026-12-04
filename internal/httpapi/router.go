@@ -16,5 +16,9 @@ func NewRouter(healthHandler health.Handler, authHandler auth.Handler, sessions 
 	router.POST("/api/v1/auth/refresh", sessions.Refresh)
 	router.POST("/api/v1/auth/logout", sessions.RequireTenantSession(sessions.Logout))
 	router.GET("/api/v1/tenant/memberships", sessions.RequireTenantSession(members.List))
+	router.GET("/api/v1/tenant/memberships/:id", sessions.RequireTenantSession(members.Get))
+	router.POST("/api/v1/tenant/users", sessions.RequireTenantSession(members.CreateUser))
+	router.POST("/api/v1/tenant/memberships", sessions.RequireTenantSession(members.AddExisting))
+	router.DELETE("/api/v1/tenant/memberships/:id", sessions.RequireTenantSession(members.Delete))
 	return router
 }

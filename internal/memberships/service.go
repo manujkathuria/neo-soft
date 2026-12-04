@@ -30,6 +30,10 @@ type Page struct {
 
 type repository interface {
 	List(context.Context, string, Filter) (Page, error)
+	Get(context.Context, string, string) (Member, error)
+	CreateUser(context.Context, actor, string, string, string) (Member, error)
+	AddExisting(context.Context, actor, string) (Member, error)
+	Delete(context.Context, actor, string) error
 }
 
 type authorizer interface {
@@ -48,12 +52,8 @@ func NewService(repo repository, permissions authorizer) *Service {
 }
 
 func (s *Service) List(ctx context.Context, tenantID, userID string, filter Filter) (Page, error) {
-	allowed, err := s.permissions.Allows(ctx, tenantID, userID, "user:read")
-	if err != nil {
+	if err := s.authorize(ctx, actor{tenantID: tenantID, userID: userID}, "user:read"); err != nil {
 		return Page{}, err
-	}
-	if !allowed {
-		return Page{}, ErrForbidden
 	}
 	return s.repo.List(ctx, tenantID, filter)
 }
