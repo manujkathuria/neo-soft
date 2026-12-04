@@ -15,6 +15,7 @@ import (
 
 	_ "github.com/jackc/pgx/v5/stdlib"
 
+	"github.com/manujkathuria/neo-soft/internal/auth"
 	"github.com/manujkathuria/neo-soft/internal/health"
 	"github.com/manujkathuria/neo-soft/internal/httpapi"
 )
@@ -36,6 +37,15 @@ func run() error {
 	db.SetMaxIdleConns(5)
 	db.SetConnMaxIdleTime(5 * time.Minute)
 
+	tokens, err := auth.NewTokens(os.Getenv("AUTH_JWT_KEY"))
+	if err != nil {
+		return err
+	}
+	authService, err := auth.NewService(auth.NewRepository(db), tokens)
+	if err != nil {
+		return fmt.Errorf("initialize authentication: %w", err)
+	}
+
 	addr := os.Getenv("API_ADDR")
 	if addr == "" {
 		addr = "127.0.0.1:8080"
@@ -46,7 +56,7 @@ func run() error {
 	}
 
 	server := &http.Server{
-		Handler:           httpapi.NewRouter(health.NewHandler(db)),
+		Handler:           httpapi.NewRouter(health.NewHandler(db), auth.NewHandler(authService)),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 	log.Printf("API listening on %s", listener.Addr())

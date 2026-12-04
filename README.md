@@ -4,7 +4,7 @@ Multi-tenant user management backend in Go and PostgreSQL. Implementation is in 
 
 ## Run the API
 
-After local database setup, export `APP_DATABASE_URL` from `.env.local` and start the server from the repository root with `go run ./cmd/api`.
+After local database setup, export `APP_DATABASE_URL` and `AUTH_JWT_KEY` from `.env.local` and start the server from the repository root with `go run ./cmd/api`.
 
 - `GET http://127.0.0.1:8080/healthz` returns HTTP 200 when the HTTP server is alive.
 - `GET http://127.0.0.1:8080/readyz` returns HTTP 200 when PostgreSQL responds or HTTP 503 when it is unavailable.
@@ -12,6 +12,10 @@ After local database setup, export `APP_DATABASE_URL` from `.env.local` and star
 `API_ADDR` defaults to `127.0.0.1:8080`. SIGINT and SIGTERM allow up to 10 seconds for HTTP requests to drain before the database pool closes.
 
 `cmd/api` wires dependencies and manages startup and shutdown. `internal/httpapi` registers routes. Endpoint handlers live in their domain packages, starting with `internal/health`. For business endpoints, handlers call services and services use repository interfaces defined by their consumers. Handlers pass the request context through to downstream work.
+
+Generate a local signing key with `openssl rand -base64 32` and store it in `.env.local` as `AUTH_JWT_KEY`.
+
+`POST /api/v1/auth/tenant/login` accepts JSON with `email`, `password`, and `tenant_code`. A successful login returns a 15-minute access JWT and a refresh token associated with a seven-day session. Keep both tokens private. Priya can use either seeded tenant code with her seed password.
 
 ## Local database setup
 
