@@ -26,7 +26,7 @@ func TestValidate(t *testing.T) {
 	tokens := testTokens(t)
 	now := time.Now()
 	user, tenant, sessionID := newSessionID(), newSessionID(), newSessionID()
-	raw, err := tokens.issue(user, tenant, sessionID, now)
+	raw, err := tokens.issue(user, tenant, sessionID, "tenant", now)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -37,7 +37,7 @@ func TestValidate(t *testing.T) {
 	if _, err := testTokens(t).Validate(raw); err == nil {
 		t.Error("accepted invalid signature")
 	}
-	expired, err := tokens.issue(user, tenant, sessionID, now.Add(-time.Hour))
+	expired, err := tokens.issue(user, tenant, sessionID, "tenant", now.Add(-time.Hour))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -45,10 +45,10 @@ func TestValidate(t *testing.T) {
 		t.Error("accepted expired token")
 	}
 	for name, mutate := range map[string]func(*Claims){
-		"wrong scope":       func(c *Claims) { c.Scope = "platform" },
-		"missing tenant":    func(c *Claims) { c.TenantID = "" },
-		"wrong audience":    func(c *Claims) { c.Audience = jwt.ClaimStrings{"other"} },
-		"missing issued-at": func(c *Claims) { c.IssuedAt = nil },
+		"platform scope with tenant": func(c *Claims) { c.Scope = "platform" },
+		"missing tenant":             func(c *Claims) { c.TenantID = "" },
+		"wrong audience":             func(c *Claims) { c.Audience = jwt.ClaimStrings{"other"} },
+		"missing issued-at":          func(c *Claims) { c.IssuedAt = nil },
 	} {
 		t.Run(name, func(t *testing.T) {
 			invalid := claims
@@ -69,7 +69,7 @@ type fakeRepository struct {
 	saved *session
 }
 
-func (r *fakeRepository) login(_ context.Context, _, _ string, callback func(loginState) (*session, error)) error {
+func (r *fakeRepository) login(_ context.Context, _, _, _ string, callback func(loginState) (*session, error)) error {
 	var err error
 	r.saved, err = callback(r.state)
 	return err

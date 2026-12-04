@@ -44,7 +44,7 @@ func (s *SessionService) Refresh(ctx context.Context, previous string) (LoginRes
 	if err != nil {
 		return LoginResult{}, err
 	}
-	access, err := s.tokens.issue(claims.Subject, claims.TenantID, claims.SessionID, time.Now())
+	access, err := s.tokens.issue(claims.Subject, claims.TenantID, claims.SessionID, claims.Scope, time.Now())
 	if err != nil {
 		return LoginResult{}, err
 	}

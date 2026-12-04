@@ -78,11 +78,59 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/auth/platform/login:
+    post:
+      operationId: platformLogin
+      summary: Sign in as a platform administrator
+      description: Requires valid credentials and current platform administrator status.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PlatformLogin'
+            example:
+              email: platform.admin@example.com
+              password: your-seeded-password
+      responses:
+        '200':
+          description: Access JWT and opaque refresh token for the platform scope
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                enum: [no-store]
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResult'
+        '400':
+          description: Invalid login request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Generic denial for invalid credentials or missing platform administrator status
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: INVALID_CREDENTIALS
+                  message: Invalid credentials.
+        '500':
+          description: Login could not be completed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v1/auth/refresh:
     post:
       operationId: refreshTenantSession
-      summary: Rotate a tenant refresh token
-      description: Issues new tokens for the same tenant without extending the session deadline.
+      summary: Rotate a refresh token
+      description: Preserves the original session scope and deadline.
       requestBody:
         required: true
         content:
@@ -119,9 +167,10 @@ paths:
   /api/v1/auth/logout:
     post:
       operationId: logoutTenantSession
-      summary: Revoke the current tenant session
+      summary: Revoke the current tenant or platform session
       security:
         - tenantBearer: []
+        - platformBearer: []
       responses:
         '204':
           description: Session revoked
@@ -715,6 +764,10 @@ paths:
               schema: {$ref: '#/components/schemas/ErrorResponse'}
 components:
   securitySchemes:
+    platformBearer:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
     tenantBearer:
       type: http
       scheme: bearer
@@ -850,6 +903,16 @@ components:
         limit: {type: integer}
         offset: {type: integer}
         total: {type: integer, format: int64}
+    PlatformLogin:
+      type: object
+      additionalProperties: false
+      required: [email, password]
+      properties:
+        email: {type: string, format: email, maxLength: 254}
+        password:
+          type: string
+          format: password
+          description: Account password, up to 72 bytes.
     TenantLogin:
       type: object
       additionalProperties: false
@@ -871,7 +934,7 @@ components:
       properties:
         access_token:
           type: string
-          description: Signed JWT scoped to the selected tenant.
+          description: Signed JWT scoped to the tenant or platform session.
         refresh_token:
           type: string
           description: Opaque credential associated with a seven-day session.

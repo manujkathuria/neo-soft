@@ -12,6 +12,11 @@ import (
 
 var ErrInvalidCredentials = errors.New("invalid credentials")
 
+type PlatformLoginInput struct {
+	Email    string `json:"email"`
+	Password string `json:"password"`
+}
+
 type LoginInput struct {
 	Email      string `json:"email"`
 	Password   string `json:"password"`
@@ -36,7 +41,7 @@ type session struct {
 }
 
 type loginRepository interface {
-	login(ctx context.Context, email, tenantCode string, authenticate func(loginState) (*session, error)) error
+	login(ctx context.Context, email, tenantCode, scope string, authenticate func(loginState) (*session, error)) error
 }
 
 type Service struct {
@@ -54,19 +59,27 @@ func NewService(repo loginRepository, tokens Tokens) (*Service, error) {
 }
 
 func (s *Service) Login(ctx context.Context, input LoginInput) (LoginResult, error) {
+	return s.login(ctx, input.Email, input.Password, input.TenantCode, "tenant")
+}
+
+func (s *Service) PlatformLogin(ctx context.Context, input PlatformLoginInput) (LoginResult, error) {
+	return s.login(ctx, input.Email, input.Password, "", "platform")
+}
+
+func (s *Service) login(ctx context.Context, email, password, tenantCode, scope string) (LoginResult, error) {
 	var result LoginResult
-	err := s.repo.login(ctx, input.Email, input.TenantCode, func(state loginState) (*session, error) {
+	err := s.repo.login(ctx, email, tenantCode, scope, func(state loginState) (*session, error) {
 		hash := s.dummyHash
 		if state.passwordHash != "" {
 			hash = []byte(state.passwordHash)
 		}
-		if bcrypt.CompareHashAndPassword(hash, []byte(input.Password)) != nil || !state.eligible {
+		if bcrypt.CompareHashAndPassword(hash, []byte(password)) != nil || !state.eligible {
 			return nil, nil
 		}
 		id := newSessionID()
 		refresh := newRefreshToken()
 		now := time.Now()
-		access, err := s.tokens.issue(state.userID, state.tenantID, id, now)
+		access, err := s.tokens.issue(state.userID, state.tenantID, id, scope, now)
 		if err != nil {
 			return nil, err
 		}
