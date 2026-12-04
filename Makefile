@@ -1,0 +1,3 @@
+.PHONY: test
+test:
+	GOWORK=off go test ./...
