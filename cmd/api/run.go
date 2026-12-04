@@ -15,6 +15,7 @@ import (
 
 	_ "github.com/jackc/pgx/v5/stdlib"
 
+	"github.com/manujkathuria/neo-soft/internal/audit"
 	"github.com/manujkathuria/neo-soft/internal/auth"
 	"github.com/manujkathuria/neo-soft/internal/health"
 	"github.com/manujkathuria/neo-soft/internal/httpapi"
@@ -66,7 +67,7 @@ func run() error {
 	members := memberships.NewHandler(memberships.NewService(memberships.NewRepository(db), access))
 	roles := rbac.NewRoleHandler(rbac.NewRoleService(rbacRepo, access))
 	server := &http.Server{
-		Handler:           httpapi.NewRouter(health.NewHandler(db), auth.NewHandler(authService), sessions, members, roles, tenants.NewHandler(tenants.NewService(tenants.NewRepository(db)))),
+		Handler:           httpapi.NewRouter(health.NewHandler(db), auth.NewHandler(authService), sessions, members, roles, tenants.NewHandler(tenants.NewService(tenants.NewRepository(db))), auth.NewProfileHandler(auth.NewProfileService(authRepo)), audit.NewHandler(audit.NewService(audit.NewRepository(db), access))),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 	log.Printf("API listening on %s", listener.Addr())

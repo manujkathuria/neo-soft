@@ -905,6 +905,204 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/ErrorResponse'}
+  /api/v1/auth/me:
+    get:
+      operationId: getOwnProfile
+      summary: View the current user profile
+      security:
+        - tenantBearer: []
+        - platformBearer: []
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SelfProfile'}
+        '401':
+          description: Invalid session or credentials
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
+        '500':
+          description: Operation failed
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
+    patch:
+      operationId: updateOwnProfile
+      summary: Update the current user name
+      security:
+        - tenantBearer: []
+        - platformBearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ProfileName'}
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SelfProfile'}
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
+        '401':
+          description: Invalid session or credentials
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
+        '500':
+          description: Operation failed
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
+  /api/v1/auth/me/password:
+    put:
+      operationId: changeOwnPassword
+      summary: Change password and revoke all sessions
+      security:
+        - tenantBearer: []
+        - platformBearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PasswordChange'}
+      responses:
+        '204':
+          description: Password changed and all sessions revoked
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
+        '401':
+          description: Invalid session or credentials
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
+        '500':
+          description: Operation failed
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
+  /api/v1/tenant/audit-logs:
+    get:
+      operationId: listTenantAuditLogs
+      summary: List audit events for the authenticated tenant
+      security:
+        - tenantBearer: []
+      parameters:
+        - name: actor_user_id
+          in: query
+          schema: {type: string, format: uuid}
+        - name: action
+          in: query
+          schema: {type: string}
+        - name: target_type
+          in: query
+          schema: {type: string}
+        - name: target_id
+          in: query
+          schema: {type: string, format: uuid}
+        - name: from
+          in: query
+          description: Inclusive lower timestamp bound.
+          schema: {type: string, format: date-time}
+        - name: to
+          in: query
+          description: Exclusive upper timestamp bound.
+          schema: {type: string, format: date-time}
+        - name: limit
+          in: query
+          schema: {type: integer, minimum: 1, maximum: 100, default: 20}
+        - name: offset
+          in: query
+          schema: {type: integer, minimum: 0, default: 0}
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AuditPage'}
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
+        '401':
+          description: Invalid session or credentials
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
+        '403':
+          description: Missing audit:read permission
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
+        '500':
+          description: Operation failed
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
+  /api/v1/platform/audit-logs:
+    get:
+      operationId: listPlatformAuditLogs
+      summary: List platform audit events
+      security:
+        - platformBearer: []
+      parameters:
+        - name: actor_user_id
+          in: query
+          schema: {type: string, format: uuid}
+        - name: action
+          in: query
+          schema: {type: string}
+        - name: target_type
+          in: query
+          schema: {type: string}
+        - name: target_id
+          in: query
+          schema: {type: string, format: uuid}
+        - name: from
+          in: query
+          description: Inclusive lower timestamp bound.
+          schema: {type: string, format: date-time}
+        - name: to
+          in: query
+          description: Exclusive upper timestamp bound.
+          schema: {type: string, format: date-time}
+        - name: limit
+          in: query
+          schema: {type: integer, minimum: 1, maximum: 100, default: 20}
+        - name: offset
+          in: query
+          schema: {type: integer, minimum: 0, default: 0}
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AuditPage'}
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
+        '401':
+          description: Invalid session or credentials
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
+        '500':
+          description: Operation failed
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
 components:
   securitySchemes:
     platformBearer:
@@ -940,6 +1138,54 @@ components:
                 type: string
                 enum: [ok]
   schemas:
+    SelfProfile:
+      type: object
+      required: [id, name, email, scope]
+      properties:
+        id: {type: string, format: uuid}
+        name: {type: string}
+        email: {type: string, format: email}
+        scope: {type: string, enum: [tenant, platform]}
+        tenant_id: {type: string, format: uuid}
+    ProfileName:
+      type: object
+      additionalProperties: false
+      required: [name]
+      properties:
+        name: {type: string, minLength: 1, maxLength: 200}
+    PasswordChange:
+      type: object
+      additionalProperties: false
+      required: [current_password, new_password]
+      properties:
+        current_password: {type: string, format: password}
+        new_password:
+          type: string
+          format: password
+          description: A different password of 12–72 bytes.
+    AuditEvent:
+      type: object
+      required: [id, scope, tenant_id, actor_user_id, action, target_type, target_id, details, created_at]
+      properties:
+        id: {type: string, format: uuid}
+        scope: {type: string, enum: [tenant, platform]}
+        tenant_id: {type: string, format: uuid, nullable: true}
+        actor_user_id: {type: string, format: uuid, nullable: true}
+        action: {type: string}
+        target_type: {type: string}
+        target_id: {type: string, format: uuid, nullable: true}
+        details: {type: object, additionalProperties: true}
+        created_at: {type: string, format: date-time}
+    AuditPage:
+      type: object
+      required: [items, limit, offset, total]
+      properties:
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/AuditEvent'}
+        limit: {type: integer}
+        offset: {type: integer}
+        total: {type: integer, format: int64}
     TenantStatus:
       type: string
       enum: [active, suspended]
