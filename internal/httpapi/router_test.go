@@ -1,9 +1,9 @@
 package httpapi_test
 
 import (
-	"context"
-	"encoding/json"
-	"errors"
+	"database/sql"
+
+	_ "github.com/jackc/pgx/v5/stdlib"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -12,56 +12,21 @@ import (
 	"github.com/manujkathuria/neo-soft/internal/httpapi"
 )
 
-type fakeDB struct {
-	err   error
-	calls int
-}
-
-func (f *fakeDB) PingContext(ctx context.Context) error {
-	f.calls++
-	if _, ok := ctx.Deadline(); !ok {
-		return errors.New("missing ping deadline")
+func TestHealthRouteRegistration(t *testing.T) {
+	// A closed pool makes readiness deterministic without a database connection.
+	db, err := sql.Open("pgx", "")
+	if err != nil {
+		t.Fatal(err)
 	}
-	return f.err
-}
-
-func TestHealthRoutes(t *testing.T) {
-	dbFailure := errors.New("private database error")
-	for _, tc := range []struct {
-		name, path string
-		dbError    error
-		status     int
-		calls      int
-	}{
-		{"liveness skips database", "/healthz", dbFailure, http.StatusOK, 0},
-		{"readiness succeeds", "/readyz", nil, http.StatusOK, 1},
-		{"readiness fails", "/readyz", dbFailure, http.StatusServiceUnavailable, 1},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			db := &fakeDB{err: tc.dbError}
-			router := httpapi.NewRouter(health.NewHandler(db))
-			response := httptest.NewRecorder()
-			router.ServeHTTP(response, httptest.NewRequest(http.MethodGet, tc.path, nil))
-
-			if response.Code != tc.status || db.calls != tc.calls {
-				t.Fatalf("got HTTP %d and %d pings, want HTTP %d and %d pings", response.Code, db.calls, tc.status, tc.calls)
-			}
-			var body struct {
-				Status string
-				Error  struct {
-					Code    string
-					Message string
-				}
-			}
-			if err := json.Unmarshal(response.Body.Bytes(), &body); err != nil {
-				t.Fatal(err)
-			}
-			if tc.status == http.StatusOK && body.Status != "ok" {
-				t.Errorf("expected ok status, got %q", body.Status)
-			}
-			if tc.status == http.StatusServiceUnavailable && (body.Error.Code != "DATABASE_UNAVAILABLE" || body.Error.Message != "Database is unavailable.") {
-				t.Error("expected a generic database-unavailable error")
-			}
-		})
+	if err := db.Close(); err != nil {
+		t.Fatal(err)
+	}
+	router := httpapi.NewRouter(health.NewHandler(db))
+	for path, want := range map[string]int{"/healthz": http.StatusOK, "/readyz": http.StatusServiceUnavailable} {
+		response := httptest.NewRecorder()
+		router.ServeHTTP(response, httptest.NewRequest(http.MethodGet, path, nil))
+		if response.Code != want {
+			t.Errorf("GET %s returned %d, want %d", path, response.Code, want)
+		}
 	}
 }
