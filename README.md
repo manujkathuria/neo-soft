@@ -4,14 +4,14 @@ Multi-tenant user management backend in Go and PostgreSQL. Implementation is in 
 
 ## Run the API
 
-From the repository root, start the Echo server with `go run ./cmd/api`.
-In another terminal, run `curl -i http://127.0.0.1:8080/healthz`.
-Expect HTTP 200 and `{"status":"ok"}`. This endpoint checks that the HTTP server is alive and works without PostgreSQL.
+After local database setup, export `APP_DATABASE_URL` from `.env.local` and start the server from the repository root with `go run ./cmd/api`.
 
-Set `API_ADDR` to override the default bind address of `127.0.0.1:8080`.
-On SIGINT or SIGTERM, the server stops accepting connections and gives active requests up to 10 seconds to finish.
+- `GET http://127.0.0.1:8080/healthz` returns HTTP 200 when the HTTP server is alive.
+- `GET http://127.0.0.1:8080/readyz` returns HTTP 200 when PostgreSQL responds or HTTP 503 when it is unavailable.
 
-`cmd/api` handles startup and shutdown. `internal/httpapi` owns Echo routing and HTTP handlers. Handlers use the request context for request-scoped work.
+`API_ADDR` defaults to `127.0.0.1:8080`. SIGINT and SIGTERM allow up to 10 seconds for HTTP requests to drain before the database pool closes.
+
+`cmd/api` wires dependencies and manages startup and shutdown. `internal/httpapi` registers routes. Endpoint handlers live in their domain packages, starting with `internal/health`. For business endpoints, handlers call services and services use repository interfaces defined by their consumers. Handlers pass the request context through to downstream work.
 
 ## Local database setup
 

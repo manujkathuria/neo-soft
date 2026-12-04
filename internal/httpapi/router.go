@@ -1,17 +1,14 @@
 package httpapi
 
 import (
-	"net/http"
-
 	"github.com/labstack/echo/v5"
+
+	"github.com/manujkathuria/neo-soft/internal/health"
 )
 
-func NewRouter() *echo.Echo {
+func NewRouter(healthHandler health.Handler) *echo.Echo {
 	router := echo.New()
-	router.GET("/healthz", health)
+	router.GET("/healthz", healthHandler.Live)
+	router.GET("/readyz", healthHandler.Ready)
 	return router
-}
-
-func health(c *echo.Context) error {
-	return c.JSON(http.StatusOK, map[string]string{"status": "ok"})
 }
